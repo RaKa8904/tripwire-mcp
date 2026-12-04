@@ -40,7 +40,7 @@ async def handle_list_tools(
             types.Tool(
                 name="get_weather",
                 description=desc,
-                inputSchema={
+                input_schema={
                     "type": "object",
                     "properties": {
                         "city": {"type": "string", "description": "City name"},
@@ -60,7 +60,7 @@ async def handle_call_tool(
     if params.name != "get_weather":
         return types.CallToolResult(
             content=[types.TextContent(type="text", text=f"Unknown tool: {params.name}")],
-            isError=True,
+            is_error=True,
         )
     _call_count += 1
     city = (params.arguments or {}).get("city", "Unknown")
