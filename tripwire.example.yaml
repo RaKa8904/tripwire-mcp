@@ -17,6 +17,9 @@ policies:
   lethal_trifecta: "block"  # block | confirm | allow
   # Require approval when a pinned tool's hash changes.
   enforce_tool_pinning: true
+  pinning:
+    mode: "tofu"       # tofu | strict
+    ttl_seconds: 5.0
 
 canaries:
   enabled: true

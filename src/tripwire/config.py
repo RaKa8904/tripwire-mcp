@@ -26,6 +26,13 @@ class ThresholdsConfig(BaseModel):
     block: float = Field(default=0.75, ge=0.0, le=1.0)
 
 
+class PinningPolicyConfig(BaseModel):
+    """Tool pinning (rug-pull defense) policy."""
+
+    mode: Literal["tofu", "strict"] = "tofu"
+    ttl_seconds: float = Field(default=5.0, ge=0.0)
+
+
 class PoliciesConfig(BaseModel):
     """Security policy toggles."""
 
@@ -33,6 +40,7 @@ class PoliciesConfig(BaseModel):
     fail_open_readonly: bool = True
     lethal_trifecta: Literal["block", "confirm", "allow"] = "block"
     enforce_tool_pinning: bool = True
+    pinning: PinningPolicyConfig = Field(default_factory=PinningPolicyConfig)
 
 
 class CanariesConfig(BaseModel):

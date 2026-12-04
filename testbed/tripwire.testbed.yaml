@@ -14,6 +14,9 @@ policies:
   fail_open_readonly: true
   lethal_trifecta: "block"
   enforce_tool_pinning: true
+  pinning:
+    mode: "tofu"
+    ttl_seconds: 0.0
 
 canaries:
   enabled: true
