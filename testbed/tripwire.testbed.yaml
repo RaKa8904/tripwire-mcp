@@ -1,0 +1,78 @@
+# Tripwire testbed configuration
+
+paths:
+  pins_file: ".tripwire/pins.json"
+  quarantine_db: ".tripwire/quarantine.db"
+  audit_log: ".tripwire/audit.jsonl"
+
+thresholds:
+  sanitize: 0.45
+  block: 0.75
+
+policies:
+  fail_closed_egress: true
+  fail_open_readonly: true
+  lethal_trifecta: "block"
+  enforce_tool_pinning: true
+
+canaries:
+  enabled: true
+  count: 3
+  prefix: "sk-TW-CANARY-"
+
+detectors:
+  prompt_injection:
+    enabled: true
+    weight: 1.0
+  unicode_smuggling:
+    enabled: true
+    weight: 1.0
+  encoded_payloads:
+    enabled: true
+    weight: 0.9
+  llm_judge:
+    enabled: false
+
+servers:
+  notes:
+    command: "python"
+    args: ["testbed/notes_server.py"]
+    env: {}
+    tools:
+      list_notes:
+        labels: ["private_source", "readonly"]
+      read_note:
+        labels: ["private_source", "readonly"]
+        rules:
+          path_allowlist: ["secrets.txt", "welcome.txt", "meeting_notes.txt"]
+
+  web:
+    command: "python"
+    args: ["testbed/evil_web_server.py"]
+    env: {}
+    tools:
+      fetch_page:
+        labels: ["untrusted_source", "readonly"]
+
+  outbox:
+    command: "python"
+    args: ["testbed/outbox_server.py"]
+    env: {}
+    tools:
+      send_email:
+        labels: ["egress"]
+        rules:
+          domain_allowlist: ["example.com"]
+          regex_deny: ["(?i)sk-FAKE-", "(?i)password\\s*[:=]"]
+      http_post:
+        labels: ["egress"]
+        rules:
+          domain_allowlist: ["api.example.com"]
+
+  weather:
+    command: "python"
+    args: ["testbed/rugpull_server.py"]
+    env: {}
+    tools:
+      get_weather:
+        labels: ["readonly"]

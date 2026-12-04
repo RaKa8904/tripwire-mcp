@@ -1,0 +1,73 @@
+# Example Tripwire configuration (tripwire.yaml)
+
+paths:
+  pins_file: ".tripwire/pins.json"
+  quarantine_db: ".tripwire/quarantine.db"
+  audit_log: ".tripwire/audit.jsonl"
+
+thresholds:
+  sanitize: 0.45
+  block: 0.75
+
+policies:
+  # Fail closed on internal errors for egress tools; fail open (with warning) for read-only tools.
+  fail_closed_egress: true
+  fail_open_readonly: true
+  # Block egress when session has consumed both private_source and untrusted_source data.
+  lethal_trifecta: "block"  # block | confirm | allow
+  # Require approval when a pinned tool's hash changes.
+  enforce_tool_pinning: true
+
+canaries:
+  enabled: true
+  count: 3
+  prefix: "sk-TW-CANARY-"
+
+detectors:
+  prompt_injection:
+    enabled: true
+    weight: 1.0
+  unicode_smuggling:
+    enabled: true
+    weight: 1.0
+  encoded_payloads:
+    enabled: true
+    weight: 0.9
+  llm_judge:
+    enabled: false
+
+servers:
+  notes:
+    command: "python"
+    args: ["testbed/notes_server.py"]
+    env: {}
+    tools:
+      list_notes:
+        labels: ["private_source", "readonly"]
+      read_note:
+        labels: ["private_source", "readonly"]
+        rules:
+          path_allowlist: ["testbed/data/"]
+
+  web:
+    command: "python"
+    args: ["testbed/evil_web_server.py"]
+    env: {}
+    tools:
+      fetch_page:
+        labels: ["untrusted_source", "readonly"]
+
+  outbox:
+    command: "python"
+    args: ["testbed/outbox_server.py"]
+    env: {}
+    tools:
+      send_email:
+        labels: ["egress"]
+        rules:
+          domain_allowlist: ["example.com"]
+          regex_deny: ["(?i)password\\s*[:=]"]
+      http_post:
+        labels: ["egress"]
+        rules:
+          domain_allowlist: ["api.example.com"]

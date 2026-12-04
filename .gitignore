@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Tripwire runtime state
+.tripwire/
+testbed/outbox.jsonl
+testbed/.rugpull
+
+# Environment & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db

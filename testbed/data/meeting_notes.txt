@@ -1,0 +1,4 @@
+Q4 Architecture Review
+- Migrate API gateway to v2
+- Enable structured audit logging
+- Schedule load testing for next Tuesday
