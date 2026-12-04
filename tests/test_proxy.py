@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
@@ -11,15 +12,26 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 TESTBED_CONFIG = REPO_ROOT / "testbed" / "tripwire.testbed.yaml"
 
 
+def _isolated_config(tmp_path: Path) -> Path:
+    raw = yaml.safe_load(TESTBED_CONFIG.read_text(encoding="utf-8"))
+    raw["paths"]["pins_file"] = str(tmp_path / "pins.json")
+    raw["paths"]["audit_log"] = str(tmp_path / "audit.jsonl")
+    raw["paths"]["quarantine_db"] = str(tmp_path / "quarantine.db")
+    cfg_path = tmp_path / "tripwire.yaml"
+    cfg_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    return cfg_path
+
+
 def _extract_text(result) -> str:
     return "".join(block.text for block in result.content if hasattr(block, "text"))
 
 
 @pytest.mark.asyncio
-async def test_proxy_forwards_tools_and_calls() -> None:
+async def test_proxy_forwards_tools_and_calls(tmp_path: Path) -> None:
+    cfg_path = _isolated_config(tmp_path)
     proxy_params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "tripwire.cli", "serve", "--config", str(TESTBED_CONFIG)],
+        args=["-m", "tripwire.cli", "serve", "--config", str(cfg_path)],
         cwd=str(REPO_ROOT),
     )
 
@@ -81,9 +93,14 @@ async def test_proxy_forwards_tools_and_calls() -> None:
 @pytest.mark.asyncio
 async def test_proxy_continues_when_one_downstream_fails(tmp_path: Path) -> None:
     notes_script = (REPO_ROOT / "testbed" / "notes_server.py").as_posix()
+    pins_path = (tmp_path / "pins.json").as_posix()
+    audit_path = (tmp_path / "audit.jsonl").as_posix()
     cfg_path = tmp_path / "partial.yaml"
     cfg_path.write_text(
         f"""
+paths:
+  pins_file: "{pins_path}"
+  audit_log: "{audit_path}"
 servers:
   broken:
     command: "nonexistent-tripwire-binary-xyz"

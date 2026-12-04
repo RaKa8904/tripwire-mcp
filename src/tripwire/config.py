@@ -41,6 +41,8 @@ class PoliciesConfig(BaseModel):
     lethal_trifecta: Literal["block", "confirm", "allow"] = "block"
     enforce_tool_pinning: bool = True
     pinning: PinningPolicyConfig = Field(default_factory=PinningPolicyConfig)
+    max_scan_bytes: int = Field(default=200_000, ge=1024)
+    block_sets_is_error: bool = False
 
 
 class CanariesConfig(BaseModel):
@@ -66,6 +68,7 @@ class DetectorsConfig(BaseModel):
     encoded_payloads: DetectorConfig = Field(
         default_factory=lambda: DetectorConfig(enabled=True, weight=0.9)
     )
+    exfil: DetectorConfig = Field(default_factory=DetectorConfig)
     llm_judge: DetectorConfig = Field(
         default_factory=lambda: DetectorConfig(enabled=False, weight=1.0)
     )
