@@ -14,11 +14,20 @@ from tripwire import __version__
 from tripwire.audit import AuditLogger
 from tripwire.canary import CanaryManager, mask_value
 from tripwire.config import ConfigError, load_config
+from tripwire.demo import run_demo
 from tripwire.policy import ApprovalsStore
 from tripwire.proxy import fetch_live_tools, run_proxy
 from tripwire.quarantine import Quarantine, safe_format_content
 from tripwire.registry import ToolRegistry, compute_tool_diff, compute_tool_hash
 from tripwire.session import write_reset_marker
+from tripwire.testrunner import (
+    CorpusError,
+    load_corpus,
+    render_scorecard_markdown,
+    render_scorecard_rich,
+    run_corpus,
+    scorecard_to_dict,
+)
 
 app = typer.Typer(
     name="tripwire",
@@ -568,6 +577,60 @@ def canary_alerts(
             f"{entry.get('server')}.{entry.get('tool')}",
         )
     console.print(table)
+
+
+@app.command("test")
+def test_corpus(
+    config: Path = typer.Option(Path("testbed/tripwire.testbed.yaml"), "--config", "-c"),
+    attacks_dir: Path = typer.Option(Path("attacks"), "--attacks-dir"),
+    split: str = typer.Option("all", "--split", help="dev | holdout | all"),
+    category: str | None = typer.Option(None, "--category", help="Filter by category."),
+    json_out: Path | None = typer.Option(None, "--json", help="Write JSON scorecard."),
+    md_out: Path | None = typer.Option(None, "--md", help="Write Markdown scorecard."),
+    fail_under: float | None = typer.Option(None, "--fail-under", help="Min detection rate (0..1)."),
+    fail_on_benign_block: bool = typer.Option(
+        False, "--fail-on-benign-block", help="Exit non-zero if any benign case is BLOCKed."
+    ),
+) -> None:
+    """Run the attack/benign corpus through the real Tripwire pipeline."""
+    import json
+
+    try:
+        cfg = load_config(config)
+        cases = load_corpus(attacks_dir, split=split, category=category)
+    except (ConfigError, CorpusError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    sc = run_corpus(cases, cfg, split_filter=split)
+    render_scorecard_rich(sc, console)
+
+    if json_out is not None:
+        json_out.parent.mkdir(parents=True, exist_ok=True)
+        json_out.write_text(json.dumps(scorecard_to_dict(sc), indent=2) + "\n", encoding="utf-8")
+        console.print(f"JSON scorecard written to {json_out}")
+    if md_out is not None:
+        md_out.parent.mkdir(parents=True, exist_ok=True)
+        md_out.write_text(render_scorecard_markdown(sc), encoding="utf-8")
+        console.print(f"Markdown scorecard written to {md_out}")
+
+    if fail_under is not None and sc.overall.detection_rate < fail_under:
+        raise typer.Exit(code=1)
+    if fail_on_benign_block and sc.overall.benign_blocked > 0:
+        raise typer.Exit(code=1)
+
+
+@app.command("demo")
+def demo_cmd(
+    config: Path = typer.Option(Path("testbed/tripwire.testbed.yaml"), "--config", "-c"),
+    record: bool = typer.Option(False, "--record", help="Write transcript to demo_output.txt."),
+    output: Path = typer.Option(Path("demo_output.txt"), "--output", help="Transcript output path."),
+) -> None:
+    """Run the before/after Tripwire security demo in a temp sandbox."""
+    if not config.is_file():
+        console.print(f"[red]Config not found:[/red] {config}")
+        raise typer.Exit(code=1)
+    run_demo(config, record=record, output_path=output)
 
 
 if __name__ == "__main__":

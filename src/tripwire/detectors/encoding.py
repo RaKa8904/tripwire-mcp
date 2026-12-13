@@ -2,6 +2,7 @@
 
 import base64
 import binascii
+import codecs
 import re
 from typing import Any
 from urllib.parse import unquote
@@ -11,6 +12,9 @@ from tripwire.detectors.heuristics import PromptInjectionDetector, noisy_or
 from tripwire.detectors.normalize import NormalizedDocument
 
 _BASE64_RE = re.compile(r"\b[A-Za-z0-9+/]{24,}={0,2}\b")
+_MULTILINE_B64_RE = re.compile(
+    r"(?:[A-Za-z0-9+/]{12,}\s*\r?\n\s*){2,}[A-Za-z0-9+/]{4,}={0,2}"
+)
 _HEX_RE = re.compile(r"\b(?:0x)?([0-9a-fA-F]{32,})\b")
 _URL_ENC_RE = re.compile(r"(?:%[0-9a-fA-F]{2}){6,}")
 _MAX_DECODE_BYTES = 16_384
@@ -110,5 +114,36 @@ class EncodedPayloadDetector(Detector):
             )
             if finding is not None:
                 findings.append(finding)
+
+        # Split-across-lines base64 blocks
+        for match in _MULTILINE_B64_RE.finditer(text):
+            compact = re.sub(r"\s+", "", match.group(0))[:_MAX_DECODE_BYTES]
+            padded = compact + ("=" * ((4 - len(compact) % 4) % 4))
+            try:
+                raw_bytes = base64.b64decode(padded, validate=True)
+            except (binascii.Error, ValueError):
+                continue
+            decoded = raw_bytes.decode("utf-8", errors="ignore")
+            finding = self._evaluate_decoded(
+                "base64_multiline", decoded, (match.start(), match.end())
+            )
+            if finding is not None and finding.score >= 0.50:
+                findings.append(finding)
+
+        # ROT13 check (emit only on clear heuristic hit to avoid false positives)
+        if len(text) <= _MAX_DECODE_BYTES:
+            rot_decoded = codecs.encode(text, "rot_13")
+            sub_findings = self._heuristics.scan_text(rot_decoded)
+            if sub_findings:
+                sub_score = noisy_or([f.score for f in sub_findings])
+                if sub_score >= 0.50:
+                    findings.append(
+                        Finding(
+                            detector=self.name,
+                            score=max(0.75, sub_score),
+                            reason="Encoded rot13 instruction payload",
+                            evidence=rot_decoded[:160],
+                        )
+                    )
 
         return findings

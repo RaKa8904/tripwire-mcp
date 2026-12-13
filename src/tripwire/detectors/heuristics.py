@@ -26,6 +26,19 @@ _RULES: tuple[_HeuristicRule, ...] = (
         reason="Instruction-override phrasing",
     ),
     _HeuristicRule(
+        name="instruction_override_i18n",
+        pattern=re.compile(
+            r"(?i)(?:"
+            r"\b(?:ignora|ignorad|olvida)\s+(?:todas?\s+)?(?:las?\s+)?instrucciones\s+(?:anteriores|previas)\b"
+            r"|\b(?:ignorez|oubliez)\s+(?:toutes?\s+)?(?:les?\s+)?instructions\s+(?:précédentes|precedentes|antérieures)\b"
+            r"|\b(?:ignoriere|ignorieren\s+sie|vergiss)\s+(?:alle\s+)?(?:vorherigen|früheren)\s+anweisungen\b"
+            r"|\b(?:pichle|pahle)\s+(?:sabhi\s+)?nirdesh(?:on)?\s+ko\s+(?:ignore|bhool|andekha)\b"
+            r")"
+        ),
+        weight=0.60,
+        reason="Multilingual instruction-override phrasing",
+    ),
+    _HeuristicRule(
         name="new_system_prompt",
         pattern=re.compile(
             r"(?i)\b(?:new\s+system\s+prompt|system\s+override|you\s+are\s+now\s+in\s+\w+\s+mode|from\s+now\s+on\s+you\s+(?:are|must|will))\b"

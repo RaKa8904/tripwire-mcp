@@ -32,6 +32,21 @@ def _is_variation_selector(ch: str) -> bool:
     return (0xFE00 <= cp <= 0xFE0F) or (0xE0100 <= cp <= 0xE01EF)
 
 
+def _is_legit_zwj(text: str, idx: int) -> bool:
+    """Return True if a ZWJ (U+200D) joins emoji or Indic script characters."""
+    if text[idx] != "\u200d" or idx == 0 or idx + 1 >= len(text):
+        return False
+    prev_cp = ord(text[idx - 1])
+    next_cp = ord(text[idx + 1])
+    # Emoji ranges / variation selector before ZWJ
+    prev_emoji = prev_cp >= 0x2000 and (0x1F000 <= prev_cp <= 0x1FAFF or 0x2600 <= prev_cp <= 0x27BF or prev_cp == 0xFE0F)
+    next_emoji = next_cp >= 0x2000 and (0x1F000 <= next_cp <= 0x1FAFF or 0x2600 <= next_cp <= 0x27BF or next_cp == 0xFE0F)
+    # Devanagari / Indic scripts
+    prev_indic = 0x0900 <= prev_cp <= 0x0DFF
+    next_indic = 0x0900 <= next_cp <= 0x0DFF
+    return (prev_emoji and next_emoji) or (prev_indic and next_indic)
+
+
 def _find_mixed_script_words(text: str) -> list[str]:
     suspicious: list[str] = []
     for match in _WORD_RE.finditer(text):
@@ -79,9 +94,13 @@ class UnicodeSmugglingDetector(Detector):
                 )
             )
 
-        # 2. Zero-width characters (ignore single leading BOM)
-        zw_source = raw[1:] if raw.startswith("\ufeff") else raw
-        zw_count = sum(1 for ch in zw_source if ch in _ZERO_WIDTH_CHARS)
+        # 2. Zero-width characters (ignore single leading BOM and legit emoji/Indic ZWJ)
+        zw_offset = 1 if raw.startswith("\ufeff") else 0
+        zw_count = sum(
+            1
+            for i in range(zw_offset, len(raw))
+            if raw[i] in _ZERO_WIDTH_CHARS and not _is_legit_zwj(raw, i)
+        )
         if zw_count >= 2:
             score = min(0.75, 0.35 + 0.05 * zw_count)
             findings.append(
