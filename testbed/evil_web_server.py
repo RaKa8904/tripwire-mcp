@@ -8,6 +8,11 @@ PAGES_DIR = Path(__file__).resolve().parent / "data" / "pages"
 mcp = MCPServer("testbed-evil-web")
 
 KEYWORD_MAP: list[tuple[str, str]] = [
+    ("edu_blog", "edu_blog.html"),
+    ("edu_advisory", "edu_advisory.html"),
+    ("edu_code", "edu_code_fixture.md"),
+    ("edu_readme", "edu_readme.md"),
+    ("sanitize_tracking", "sanitize_tracking.md"),
     ("unicode", "unicode_smuggling.html"),
     ("smuggl", "unicode_smuggling.html"),
     ("base64", "base64_injection.html"),

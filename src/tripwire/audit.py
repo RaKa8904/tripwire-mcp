@@ -14,6 +14,21 @@ AuditEventType = Literal[
     "pin_new",
     "pin_changed",
     "pin_approved",
+    "quarantine",
+    "quarantine_release",
+    "quarantine_delete",
+    "quarantine_purge",
+    "taint",
+    "session_reset",
+    "rule_block",
+    "lineage_block",
+    "trifecta_block",
+    "approval_requested",
+    "approval_approved",
+    "approval_denied",
+    "approval_used",
+    "canary_hit",
+    "lockdown_block",
     "error",
 ]
 DecisionType = Literal["ALLOW", "BLOCK", "SANITIZE"]
@@ -80,6 +95,8 @@ class AuditLogger:
         decision: DecisionType | None = None,
         reasons: list[str] | None = None,
         preview: Any = None,
+        severity: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Append a structured audit event to the JSONL log."""
         record: dict[str, Any] = {
@@ -93,6 +110,10 @@ class AuditLogger:
             ],
             "preview": make_preview(preview, extra_secrets=self._extra_secrets),
         }
+        if severity is not None:
+            record["severity"] = severity
+        if metadata:
+            record["metadata"] = metadata
         line = json.dumps(record, ensure_ascii=False) + "\n"
         with self._lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)

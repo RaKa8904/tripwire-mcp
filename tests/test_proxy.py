@@ -17,6 +17,10 @@ def _isolated_config(tmp_path: Path) -> Path:
     raw["paths"]["pins_file"] = str(tmp_path / "pins.json")
     raw["paths"]["audit_log"] = str(tmp_path / "audit.jsonl")
     raw["paths"]["quarantine_db"] = str(tmp_path / "quarantine.db")
+    raw["paths"]["session_state"] = str(tmp_path / "session_state.json")
+    raw["paths"]["canaries"] = str(tmp_path / "canaries.json")
+    raw["paths"]["alerts"] = str(tmp_path / "alerts.jsonl")
+    raw.setdefault("canaries", {}).setdefault("inject", {})["enabled"] = False
     cfg_path = tmp_path / "tripwire.yaml"
     cfg_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     return cfg_path
@@ -101,6 +105,9 @@ async def test_proxy_continues_when_one_downstream_fails(tmp_path: Path) -> None
 paths:
   pins_file: "{pins_path}"
   audit_log: "{audit_path}"
+  session_state: "{(tmp_path / 'session_state.json').as_posix()}"
+  canaries: "{(tmp_path / 'canaries.json').as_posix()}"
+  alerts: "{(tmp_path / 'alerts.jsonl').as_posix()}"
 servers:
   broken:
     command: "nonexistent-tripwire-binary-xyz"

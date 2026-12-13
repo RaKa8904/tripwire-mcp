@@ -18,9 +18,14 @@ from mcp.server.lowlevel import Server
 from mcp.server.lowlevel.server import ServerRequestContext
 
 from tripwire.audit import AuditLogger
+from tripwire.canary import CanaryManager
 from tripwire.config import ServerConfig, ToolConfig, TripwireConfig
+from tripwire.lineage import LineageTracker
 from tripwire.pipeline import CallContext, post_call, pre_call
+from tripwire.policy import ApprovalsStore
+from tripwire.quarantine import Quarantine
 from tripwire.registry import ToolRegistry
+from tripwire.session import SessionState
 
 NAMESPACE_SEP = "__"
 
@@ -43,6 +48,11 @@ class ProxyState:
     session_id: str
     audit: AuditLogger
     registry: ToolRegistry
+    quarantine: Quarantine
+    session: SessionState
+    lineage: LineageTracker
+    approvals: ApprovalsStore
+    canary: CanaryManager
     downstreams: dict[str, DownstreamHandle] = field(default_factory=dict)
     tool_map: dict[str, tuple[str, str]] = field(default_factory=dict)
 
@@ -190,14 +200,46 @@ def create_proxy_server(config: TripwireConfig) -> Server[ProxyState]:
         mode=config.policies.pinning.mode,
         audit=audit,
     )
+    quarantine = Quarantine(
+        config.paths.quarantine_db,
+        audit=audit,
+    )
+    approvals = ApprovalsStore(
+        config.paths.quarantine_db,
+        audit=audit,
+    )
+    canary = CanaryManager(
+        config.paths.canaries,
+        alerts_path=config.paths.alerts,
+        config=config.canaries,
+        audit=audit,
+    )
+    lineage = LineageTracker(
+        shingle_size=config.policies.lineage.shingle_size,
+        min_overlap=config.policies.lineage.min_overlap,
+        max_fingerprints=config.policies.lineage.max_fingerprints,
+    )
 
     @asynccontextmanager
     async def proxy_lifespan(_server: Server[ProxyState]) -> AsyncIterator[ProxyState]:
+        sid = uuid.uuid4().hex[:12]
+        session = SessionState(
+            config.paths.session_state,
+            session_id=sid,
+            unlabeled_default=config.taint.unlabeled_default,
+            ttl_minutes=config.taint.ttl_minutes,
+            audit=audit,
+        )
         state = ProxyState(
             config=config,
-            session_id=uuid.uuid4().hex[:12],
+            session_id=sid,
             audit=audit,
             registry=registry,
+            quarantine=quarantine,
+            session=session,
+            lineage=lineage,
+            approvals=approvals,
+            canary=canary,
         )
         async with AsyncExitStack() as stack:
             for server_name, server_cfg in config.servers.items():
@@ -309,6 +351,11 @@ def create_proxy_server(config: TripwireConfig) -> Server[ProxyState]:
             tool_config=tool_cfg,
             audit=state.audit,
             registry=state.registry,
+            quarantine=state.quarantine,
+            session=state.session,
+            lineage=state.lineage,
+            approvals=state.approvals,
+            canary=state.canary,
             live_tool=live_tool,
         )
 

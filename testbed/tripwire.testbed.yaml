@@ -4,10 +4,17 @@ paths:
   pins_file: ".tripwire/pins.json"
   quarantine_db: ".tripwire/quarantine.db"
   audit_log: ".tripwire/audit.jsonl"
+  session_state: ".tripwire/session_state.json"
+  canaries: ".tripwire/canaries.json"
+  alerts: ".tripwire/alerts.jsonl"
 
 thresholds:
   sanitize: 0.45
   block: 0.75
+
+taint:
+  unlabeled_default: "untrusted"
+  ttl_minutes: null
 
 policies:
   fail_closed_egress: true
@@ -17,11 +24,27 @@ policies:
   pinning:
     mode: "tofu"
     ttl_seconds: 0.0
+  trifecta:
+    action: "block"
+    approval_ttl_minutes: 15
+  lineage:
+    action: "block"
+    shingle_size: 5
+    min_overlap: 1
+    max_fingerprints: 5000
 
 canaries:
   enabled: true
   count: 3
   prefix: "sk-TW-CANARY-"
+  min_body_length: 16
+  partial_match_length: 12
+  # NOTE: injection modifies delivered outputs of listed private_source tools.
+  # Default is OFF in tripwire.example.yaml; enabled here for testbed demos.
+  inject:
+    enabled: true
+    tools: ["notes__read_note"]
+    kinds: ["api_key_sk"]
 
 detectors:
   prompt_injection:

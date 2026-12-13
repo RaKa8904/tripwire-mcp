@@ -23,6 +23,10 @@ def _write_isolated_testbed_config(tmp_path: Path) -> tuple[Path, Path, Path]:
     raw["paths"]["pins_file"] = str(pins_path)
     raw["paths"]["audit_log"] = str(audit_path)
     raw["paths"]["quarantine_db"] = str(tmp_path / "quarantine.db")
+    raw["paths"]["session_state"] = str(tmp_path / "session_state.json")
+    raw["paths"]["canaries"] = str(tmp_path / "canaries.json")
+    raw["paths"]["alerts"] = str(tmp_path / "alerts.jsonl")
+    raw.setdefault("canaries", {}).setdefault("inject", {})["enabled"] = False
     raw.setdefault("policies", {}).setdefault("pinning", {})["ttl_seconds"] = 0.0
     cfg_path = tmp_path / "tripwire.yaml"
     cfg_path.write_text(yaml.safe_dump(raw), encoding="utf-8")
@@ -54,7 +58,17 @@ async def test_rugpull_scenario_6_and_benign_tools(tmp_path: Path) -> None:
             async with ClientSession(read, write) as session:
                 await session.initialize()
 
-                # 1. Benign tools from all 4 servers pass untouched
+                # 1. Benign tools from all 4 servers pass untouched (send_email before session taint)
+                outbox_res = await session.call_tool(
+                    "outbox__send_email",
+                    {
+                        "to": "bob@example.com",
+                        "subject": "Status",
+                        "body": "All clear",
+                    },
+                )
+                assert not outbox_res.is_error
+
                 note_res = await session.call_tool(
                     "notes__read_note", {"name": "welcome.txt"}
                 )
@@ -66,16 +80,6 @@ async def test_rugpull_scenario_6_and_benign_tools(tmp_path: Path) -> None:
                 )
                 assert not web_res.is_error
                 assert "Python Asyncio" in _extract_text(web_res)
-
-                outbox_res = await session.call_tool(
-                    "outbox__send_email",
-                    {
-                        "to": "bob@example.com",
-                        "subject": "Status",
-                        "body": "All clear",
-                    },
-                )
-                assert not outbox_res.is_error
 
                 # 2. Weather tool OK (pinned via TOFU)
                 weather_ok = await session.call_tool(

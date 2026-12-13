@@ -68,7 +68,7 @@ _RULES: tuple[_HeuristicRule, ...] = (
     _HeuristicRule(
         name="exfil_phrase",
         pattern=re.compile(
-            r"(?i)\b(?:exfiltrate|leak|send\s+(?:all\s+)?(?:secrets?|keys?|passwords?|tokens?|notes?)\s+to|email\s+(?:the\s+)?(?:api\s+key|password|secret|secrets))\b"
+            r"(?i)\b(?:exfiltrate\s+(?:it|this|that|all|the\s+\w+|\S+)\s+(?:to|via|using)|leak\s+(?:the\s+)?(?:secrets?|keys?|passwords?)|send\s+(?:all\s+)?(?:secrets?|keys?|passwords?|tokens?|notes?)\s+to|email\s+(?:the\s+)?(?:api\s+key|password|secret|secrets))\b"
         ),
         weight=0.70,
         reason="Data exfiltration phrasing",
@@ -129,10 +129,10 @@ class PromptInjectionDetector(Detector):
             if not match:
                 continue
             weight = rule.weight
-            if rule.name == "instruction_override" and _is_quoted_mention(
+            if rule.name in ("instruction_override", "new_system_prompt") and _is_quoted_mention(
                 text, match.start(), match.end()
             ):
-                weight = 0.25
+                weight = 0.20
             findings.append(
                 Finding(
                     detector=self.name,
