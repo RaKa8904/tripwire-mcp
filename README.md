@@ -70,9 +70,9 @@ flowchart LR
 ### Install
 
 ```bash
-pip install tripwire-mcp
+pip install tripwire-proxy
 # With optional read-only dashboard:
-pip install "tripwire-mcp[dashboard]"
+pip install "tripwire-proxy[dashboard]"
 ```
 
 From source (development):

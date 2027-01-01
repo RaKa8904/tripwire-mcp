@@ -70,7 +70,7 @@ def main() -> None:
 @app.command()
 def version() -> None:
     """Print the Tripwire version."""
-    typer.echo(f"tripwire-mcp {__version__}")
+    typer.echo(f"tripwire-proxy {__version__}")
 
 
 @app.command()
@@ -685,7 +685,7 @@ def dashboard_cmd(
         from tripwire.dashboard import create_dashboard_app, is_loopback_host
     except ImportError as exc:
         console.print(
-            "[red]Dashboard extras not installed.[/red] Install with: pip install 'tripwire-mcp[dashboard]'"
+            "[red]Dashboard extras not installed.[/red] Install with: pip install 'tripwire-proxy[dashboard]'"
         )
         raise typer.Exit(code=1) from exc
 

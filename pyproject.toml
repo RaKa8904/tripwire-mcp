@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tripwire-mcp"
+name = "tripwire-proxy"
 version = "0.1.0"
 description = "A defense-in-depth security proxy for the Model Context Protocol (MCP)"
 readme = "README.md"
