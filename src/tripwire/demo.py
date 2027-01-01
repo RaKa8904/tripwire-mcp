@@ -1,7 +1,6 @@
 """Interactive before/after security demo running in a temp sandbox."""
 
 import asyncio
-import json
 import re
 import sys
 import tempfile
@@ -13,7 +12,6 @@ from mcp.client.stdio import stdio_client
 from rich.console import Console
 from rich.table import Table
 
-from tripwire.config import load_config
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 TESTBED_DIR = REPO_ROOT / "testbed"

@@ -16,6 +16,7 @@ venv/
 .tripwire/
 testbed/outbox.jsonl
 testbed/.rugpull
+*.db
 
 # Environment & OS
 .env

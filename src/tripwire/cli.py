@@ -15,6 +15,7 @@ from tripwire.audit import AuditLogger
 from tripwire.canary import CanaryManager, mask_value
 from tripwire.config import ConfigError, load_config
 from tripwire.demo import run_demo
+from tripwire.init_cmd import generate_config_from_mcp_json, write_starter_config
 from tripwire.policy import ApprovalsStore
 from tripwire.proxy import fetch_live_tools, run_proxy
 from tripwire.quarantine import Quarantine, safe_format_content
@@ -631,6 +632,79 @@ def demo_cmd(
         console.print(f"[red]Config not found:[/red] {config}")
         raise typer.Exit(code=1)
     run_demo(config, record=record, output_path=output)
+
+
+@app.command("init")
+def init_cmd(
+    from_mcp_json: Path = typer.Option(
+        ...,
+        "--from",
+        help="Path to an existing MCP client config JSON containing mcpServers.",
+    ),
+    output: Path = typer.Option(
+        Path("tripwire.yaml"),
+        "--output",
+        "-o",
+        help="Destination path for the generated tripwire.yaml.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Overwrite output file if it already exists.",
+    ),
+) -> None:
+    """Generate a starter tripwire.yaml from an existing MCP config JSON."""
+    import json
+
+    try:
+        cfg_dict, snippet = generate_config_from_mcp_json(from_mcp_json)
+        write_starter_config(output, cfg_dict, force=force)
+    except (OSError, ValueError, FileExistsError) as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[green]Wrote starter config:[/green] {output}")
+    console.print("\n[bold]Suggested MCP client config snippet:[/bold]")
+    typer.echo(json.dumps(snippet, indent=2))
+
+
+@app.command("dashboard")
+def dashboard_cmd(
+    config: Path = typer.Option(Path("tripwire.yaml"), "--config", "-c"),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host (loopback only by default)."),
+    port: int = typer.Option(8787, "--port", help="Bind port."),
+    unsafe_bind: bool = typer.Option(
+        False,
+        "--unsafe-bind",
+        help="Allow binding to non-loopback addresses (NOT recommended).",
+    ),
+) -> None:
+    """Start the read-only local web dashboard."""
+    try:
+        import uvicorn
+        from tripwire.dashboard import create_dashboard_app, is_loopback_host
+    except ImportError as exc:
+        console.print(
+            "[red]Dashboard extras not installed.[/red] Install with: pip install 'tripwire-mcp[dashboard]'"
+        )
+        raise typer.Exit(code=1) from exc
+
+    if not is_loopback_host(host) and not unsafe_bind:
+        console.print(
+            f"[red]Refusing to bind dashboard to non-loopback host '{host}'.[/red] "
+            "Pass --unsafe-bind only if you understand the risk."
+        )
+        raise typer.Exit(code=1)
+
+    try:
+        cfg = load_config(config)
+    except ConfigError as exc:
+        console.print(f"[red]Error:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    dash_app = create_dashboard_app(cfg)
+    console.print(f"Tripwire read-only dashboard: http://{host}:{port}")
+    uvicorn.run(dash_app, host=host, port=port)
 
 
 if __name__ == "__main__":

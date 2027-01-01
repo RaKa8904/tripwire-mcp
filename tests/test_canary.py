@@ -1,9 +1,7 @@
 """Unit tests for CanaryManager, decoding views, false-positive controls, and masking."""
 
 import base64
-import html
 from pathlib import Path
-from urllib.parse import quote
 
 from tripwire.audit import AuditLogger
 from tripwire.canary import CANARY_KINDS, CanaryManager, generate_canary, mask_value

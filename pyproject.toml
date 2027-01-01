@@ -5,18 +5,19 @@ build-backend = "hatchling.build"
 [project]
 name = "tripwire-mcp"
 version = "0.1.0"
-description = "A security proxy for the Model Context Protocol (MCP)"
+description = "A defense-in-depth security proxy for the Model Context Protocol (MCP)"
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"
 authors = [
     { name = "Tripwire Contributors" },
 ]
-keywords = ["mcp", "security", "proxy", "ai-agent", "prompt-injection"]
+keywords = ["mcp", "security", "proxy", "ai-agent", "prompt-injection", "honeytoken"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
@@ -31,10 +32,17 @@ dependencies = [
     "rich>=13.7.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/RaKa8904/tripwire-mcp"
+Repository = "https://github.com/RaKa8904/tripwire-mcp"
+Issues = "https://github.com/RaKa8904/tripwire-mcp/issues"
+Changelog = "https://github.com/RaKa8904/tripwire-mcp/blob/main/CHANGELOG.md"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
     "pytest-asyncio>=0.24.0",
+    "httpx>=0.27.0",
 ]
 dashboard = [
     "fastapi>=0.115.0",
@@ -47,7 +55,29 @@ tripwire = "tripwire.cli:app"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tripwire"]
 
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/testbed",
+    "/attacks",
+    "/tests",
+    "/README.md",
+    "/LICENSE",
+    "/SECURITY.md",
+    "/CONTRIBUTING.md",
+    "/CHANGELOG.md",
+    "/tripwire.example.yaml",
+    "/demo_output.txt",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]

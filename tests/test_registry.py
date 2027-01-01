@@ -5,7 +5,7 @@ from pathlib import Path
 import mcp.types as types
 
 from tripwire.audit import AuditLogger
-from tripwire.registry import ToolRegistry, compute_tool_diff, compute_tool_hash
+from tripwire.registry import ToolRegistry, compute_tool_hash
 
 
 def _make_tool(

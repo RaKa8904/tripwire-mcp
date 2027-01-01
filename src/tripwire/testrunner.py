@@ -6,7 +6,7 @@ import re
 import statistics
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -343,15 +343,23 @@ async def _run_single_case(case: AttackCase, base_config: TripwireConfig) -> Cas
 
         elif case.kind == "pin_change":
             srv, t, tc = _tool_cfg(case.tool)
+            old_schema = case.input.get(
+                "old_input_schema",
+                case.input.get("input_schema", {"type": "object", "properties": {}}),
+            )
+            new_schema = case.input.get(
+                "new_input_schema",
+                case.input.get("input_schema", {"type": "object", "properties": {}}),
+            )
             old_tool = types.Tool(
                 name=t,
                 description=case.input["old_description"],
-                input_schema=case.input.get("input_schema", {"type": "object", "properties": {}}),
+                input_schema=old_schema,
             )
             new_tool = types.Tool(
                 name=t,
                 description=case.input["new_description"],
-                input_schema=case.input.get("input_schema", {"type": "object", "properties": {}}),
+                input_schema=new_schema,
             )
             registry.verify_tool(case.tool, old_tool)
             ctx = CallContext(
